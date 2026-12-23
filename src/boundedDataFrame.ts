@@ -6,7 +6,7 @@ import { createEventTarget, TypedCustomEvent } from 'hightable/dataframe'
 // number of unique 1000-row groups exceeds MAX_GROUPS, preventing unbounded
 // memory growth when the user scrolls through large files.
 const GROUP_SIZE = 1000
-const MAX_GROUPS = 100 // ~100,000 rows before cache reset
+const MAX_GROUPS = 10 // ~10,000 rows before cache reset
 
 /**
  * Creates a typed 'resolve' CustomEvent for DataFrame eventTargets.
