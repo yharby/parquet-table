@@ -28,6 +28,7 @@ export function boundedDataFrame(createInner: () => DataFrame): DataFrame {
   let inner = createInner()
   const eventTarget = createEventTarget<DataFrameEvents>()
   const cachedGroups = new Set<number>()
+  let wasSorted = false
 
   const forward = () => eventTarget.dispatchEvent(resolveEvent())
   inner.eventTarget?.addEventListener('resolve', forward)
@@ -39,6 +40,7 @@ export function boundedDataFrame(createInner: () => DataFrame): DataFrame {
     inner.eventTarget?.removeEventListener('resolve', forward)
     inner = createInner()
     cachedGroups.clear()
+    wasSorted = false
     inner.eventTarget?.addEventListener('resolve', forward)
     // Tell HighTable cells are stale so it re-fetches the visible range
     eventTarget.dispatchEvent(resolveEvent())
@@ -52,8 +54,16 @@ export function boundedDataFrame(createInner: () => DataFrame): DataFrame {
     getRowNumber: params => inner.getRowNumber(params),
     getCell: params => inner.getCell(params),
     async fetch(params) {
-      const { rowStart, rowEnd } = params
-      if (rowEnd > rowStart) {
+      const { rowStart, rowEnd, orderBy } = params
+      if (orderBy && orderBy.length > 0) {
+        // A reset would also drop the sort order, and the whole column would be read and sorted again.
+        // Wait until the table is not sorted anymore to free the cache.
+        wasSorted = true
+      }
+      else if (rowEnd > rowStart) {
+        if (wasSorted) {
+          reset()
+        }
         const firstGroup = Math.floor(rowStart / GROUP_SIZE)
         const lastGroup = Math.floor((rowEnd - 1) / GROUP_SIZE)
         for (let g = firstGroup; g <= lastGroup; g++) {
